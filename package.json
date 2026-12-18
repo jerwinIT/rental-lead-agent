@@ -8,7 +8,8 @@
     "report": "tsx src/report.ts",
     "setup:sheet": "tsx scripts/setup-sheet.ts",
     "test": "vitest run",
-    "typecheck": "tsc"
+    "typecheck": "tsc",
+    "send-approved": "tsx src/outbox.ts"
   },
   "keywords": [],
   "author": "",

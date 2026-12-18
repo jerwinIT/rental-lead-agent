@@ -67,6 +67,12 @@ curl -X POST localhost:3000/leads -H "content-type: application/json" \
   -d '{"contact":"maria@example.com","channel":"email","message":"Do you allow cats in the Burnaby room?"}'
 ```
 
+Send the drafts a teammate set to `approved` (same as the sheet menu, without exposing the server):
+
+```bash
+npm run send-approved
+```
+
 Daily report from the stored data:
 
 ```bash

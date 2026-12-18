@@ -1,3 +1,4 @@
+import { pathToFileURL } from "node:url";
 import type { Sender } from "./channels/index.js";
 import type { OutboxItem, Store } from "./store/types.js";
 
@@ -22,4 +23,12 @@ export async function sendApproved(store: Store, sender: Sender): Promise<Outbox
     done.push(next);
   }
   return done;
+}
+
+// npm run send-approved: the same step as the sheet menu, run from this machine.
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+  const { createDeps } = await import("./runtime.js");
+  const deps = createDeps();
+  const done = await sendApproved(deps.store, deps.sender);
+  console.log(done.length ? done.map((d) => `${d.id} -> ${d.status}${d.error ? ` (${d.error})` : ""}`).join("\n") : "No approved messages to send.");
 }

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { google, type sheets_v4 } from "googleapis";
 import {
   LEAD_COLUMNS,
@@ -24,10 +25,16 @@ export class SheetsStore implements Store {
     private spreadsheetId: string,
     keyFile?: string,
   ) {
-    const auth = new google.auth.GoogleAuth({
-      keyFile,
-      scopes: ["https://www.googleapis.com/auth/spreadsheets"],
-    });
+    // A service account key file signs in as that account (JWT client).
+    // Without one, fall back to Application Default Credentials.
+    const scopes = ["https://www.googleapis.com/auth/spreadsheets"];
+    let auth: InstanceType<typeof google.auth.JWT> | InstanceType<typeof google.auth.GoogleAuth>;
+    if (keyFile) {
+      const key = JSON.parse(readFileSync(keyFile, "utf8")) as { client_email: string; private_key: string };
+      auth = new google.auth.JWT({ email: key.client_email, key: key.private_key, scopes });
+    } else {
+      auth = new google.auth.GoogleAuth({ scopes });
+    }
     this.sheets = google.sheets({ version: "v4", auth });
   }
 
