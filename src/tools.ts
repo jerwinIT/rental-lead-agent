@@ -145,7 +145,8 @@ const sendTenantForm = tool({
     "Give a short intro line; the form link and their reference number are added for you. This counts as your reply.",
   input: z.object({ intro: z.string().min(1).max(400) }),
   async run(input, ctx) {
-    const text = `${input.intro}\n\nApplication form: ${ctx.config.TENANT_FORM_URL}\nYour reference: ${ctx.lead.id}`;
+    // The intro usually ends by pointing at the form, so the link follows it directly.
+    const text = `${input.intro}\n${ctx.config.TENANT_FORM_URL}\n\nYour reference: ${ctx.lead.id}`;
     const item = await queueOrSend(ctx, "tenant_form", text);
     return { status: item.status, error: item.error || undefined };
   },
