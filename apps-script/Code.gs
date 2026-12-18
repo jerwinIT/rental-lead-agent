@@ -14,7 +14,7 @@ function onOpen() {
   SpreadsheetApp.getUi()
     .createMenu('Rental Agent')
     .addItem('Send approved messages', 'sendApprovedMessages')
-    .addItem('Email today\'s report now', 'emailDailyReport')
+    .addItem('Email the last 24 hours now', 'emailDailyReport')
     .addSeparator()
     .addItem('Set up approval dropdown', 'setUpOutbox')
     .addItem('Turn on daily report (8 AM)', 'installDailyTrigger')
@@ -66,43 +66,59 @@ function sendApprovedMessages() {
   );
 }
 
-/** Same numbers as `npm run report`, emailed. */
-function buildReport_(day) {
+/**
+ * Same numbers as `npm run report`, emailed. Covers the last 24 hours up to now,
+ * not a calendar day, because the agent stores times in UTC and the sheet may be
+ * in another time zone. An 8 AM report covers everything since 8 AM yesterday.
+ */
+function buildReport_(now, hours) {
   const leads = readTab_(LEADS);
   const outbox = readTab_(OUTBOX);
-  const isDay = v => String(v).slice(0, 10) === day;
+  const since = now.getTime() - hours * 60 * 60 * 1000;
+  // created_at is an ISO time like 2026-12-18T06:22:41.000Z (or a Date, if the sheet converted it).
+  const inWindow = v => {
+    const t = new Date(v).getTime();
+    return t > since && t <= now.getTime();
+  };
 
-  const today = leads.filter(l => isDay(l.created_at));
+  const recent = leads.filter(l => inWindow(l.created_at));
   const byStatus = {};
-  today.forEach(l => { byStatus[l.status] = (byStatus[l.status] || 0) + 1; });
+  recent.forEach(l => { byStatus[l.status] = (byStatus[l.status] || 0) + 1; });
+  // Open items count regardless of when they were created.
   const drafts = outbox.filter(o => o.status === 'draft');
-  const failed = outbox.filter(o => o.status === 'failed' && isDay(o.created_at));
   const needsHuman = leads.filter(l => l.status === 'needs_human');
+  const failed = outbox.filter(o => o.status === 'failed' && inWindow(o.created_at));
 
+  const tz = SpreadsheetApp.getActive().getSpreadsheetTimeZone();
+  const fmt = d => Utilities.formatDate(d, tz, 'MMM d, h:mm a');
   const lines = [
-    'Lead report for ' + day,
+    'Lead report: ' + fmt(new Date(since)) + ' to ' + fmt(now) + ' (' + tz + ')',
     '',
-    'New leads today: ' + today.length,
+    'New leads: ' + recent.length,
     ...Object.entries(byStatus).map(([s, n]) => '  ' + s + ': ' + n),
     'Messages waiting for approval: ' + drafts.length,
-    'Messages that failed to send today: ' + failed.length,
+    'Messages that failed to send: ' + failed.length,
     'Leads waiting for a person: ' + needsHuman.length,
   ];
   if (needsHuman.length) {
     lines.push('', 'Needs a person:');
     needsHuman.forEach(l => lines.push('  ' + l.id + ' ' + (l.name || l.contact) + ': ' + (l.notes || l.last_message)));
   }
+  if (failed.length) {
+    lines.push('', 'Failed sends:');
+    failed.forEach(f => lines.push('  ' + f.lead_id + ' via ' + f.channel + ': ' + f.error));
+  }
   lines.push('', 'Sheet: ' + SpreadsheetApp.getActive().getUrl());
   return lines.join('\n');
 }
 
 function emailDailyReport() {
+  const now = new Date();
   const tz = SpreadsheetApp.getActive().getSpreadsheetTimeZone();
-  const day = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
   MailApp.sendEmail({
     to: PropertiesService.getScriptProperties().getProperty('REPORT_EMAIL'),
-    subject: 'Rental leads: ' + day,
-    body: buildReport_(day),
+    subject: 'Rental leads, last 24 hours: ' + Utilities.formatDate(now, tz, 'MMM d'),
+    body: buildReport_(now, 24),
   });
 }
 

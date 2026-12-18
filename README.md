@@ -73,11 +73,11 @@ Send the drafts a teammate set to `approved` (same as the sheet menu, without ex
 npm run send-approved
 ```
 
-Daily report from the stored data:
+Report from the stored data (a rolling window, so it's right in any time zone):
 
 ```bash
-npm run report            # today
-npm run report 2026-12-18
+npm run report            # last 24 hours
+npm run report 168        # last 7 days
 ```
 
 Tests (the Claude API is replaced by a scripted stand-in, so they're free and repeatable):

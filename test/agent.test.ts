@@ -9,7 +9,7 @@ import { loadConfig } from "../src/config.js";
 import { sendApproved } from "../src/outbox.js";
 import { buildReport } from "../src/report.js";
 import { LocalStore } from "../src/store/localStore.js";
-import { normalizeContact } from "../src/store/types.js";
+import { normalizeContact, type Lead } from "../src/store/types.js";
 
 type Block = Anthropic.Beta.BetaContentBlock;
 let callId = 0;
@@ -174,9 +174,24 @@ describe("approval and reporting", () => {
     expect(second).toEqual([]);
     expect(sent).toEqual(["Hello!"]);
 
-    const report = buildReport(await store.listLeads(), await store.listOutbox(), "2026-12-18");
-    expect(report).toContain("New leads today: 1");
+    const report = buildReport(await store.listLeads(), await store.listOutbox(), NOW);
+    expect(report).toContain("New leads: 1");
     expect(report).toContain("replied: 1");
     expect(report).toContain("Messages waiting for approval: 0");
+  });
+
+  it("reports a rolling 24 hours, not a calendar day", () => {
+    const at = (iso: string, status: Lead["status"]) =>
+      ({ id: iso, created_at: iso, status, name: "", contact: "x", notes: "", last_message: "" }) as Lead;
+    const leads = [
+      at("2026-12-17T23:30:00Z", "replied"), // yesterday in UTC, 1 hour before the report: counted
+      at("2026-12-17T00:15:00Z", "replied"), // just over 24 hours ago: not counted
+      at("2026-12-10T08:00:00Z", "needs_human"), // old, but still open: listed under "Needs a person"
+    ];
+    // 8:30 AM in Manila is 00:30 UTC, when a calendar-day report would see almost nothing.
+    const report = buildReport(leads, [], new Date("2026-12-18T00:30:00Z"));
+    expect(report).toContain("New leads: 1");
+    expect(report).toContain("Leads waiting for a person: 1");
+    expect(buildReport(leads, [], new Date("2026-12-18T00:30:00Z"), 24 * 14)).toContain("New leads: 3");
   });
 });
