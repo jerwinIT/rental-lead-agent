@@ -1,0 +1,117 @@
+# Rental Lead Agent
+
+An AI agent that answers rental leads for a room-rental company. When someone messages about a room, the agent checks the listings, logs the lead in Google Sheets (and GoHighLevel), replies or sends the tenant application form, and hands anything it can't answer to a person. A daily report sums up the leads.
+
+Built with TypeScript, the Claude API (tool use), the Google Sheets API and Google Apps Script.
+
+```mermaid
+flowchart LR
+  A[Lead message<br/>WhatsApp, email, web form] -->|POST /leads| B[Agent loop<br/>Claude + tools]
+  B --> T1[search_listings]
+  B --> T2[update_lead]
+  B --> T3[send_message]
+  B --> T4[send_tenant_form]
+  B --> T5[flag_for_human]
+  T1 & T2 --> S[(Google Sheet<br/>Listings, Leads, Outbox)]
+  T2 --> G[GoHighLevel contact]
+  T3 & T4 --> O[Outbox: draft]
+  O -->|teammate sets 'approved'| AS[Apps Script menu]
+  AS -->|POST /outbox/send-approved| W[WhatsApp Cloud API]
+  S --> R[Daily report email<br/>Apps Script trigger]
+```
+
+## What it does
+
+| Step | Who does it |
+| --- | --- |
+| Find or create the lead by phone/email (`+1 604-555-0199` and `6045550199` are the same lead) and log the message | Code, before the model runs, so no lead is lost |
+| Read the message, search available rooms, decide what to reply | Claude, through tools |
+| Save budget, move-in date, room of interest and a note | `update_lead` tool → Leads tab + GoHighLevel |
+| Reply, or send the tenant form with the lead's reference number | `send_message` / `send_tenant_form` → Outbox tab |
+| Hand off rent negotiation, pets, complaints, anything unclear | `flag_for_human` → lead marked `needs_human` |
+| Approve drafts and send them | A person, from the sheet's **Rental Agent** menu |
+| Daily summary email | Apps Script time trigger |
+
+## Safety decisions
+
+- **Draft mode by default.** Every outgoing message waits in the Outbox until a person sets it to `approved`. `APPROVAL_MODE=auto` sends right away once you trust it.
+- **Answers only from listings.** The prompt forbids inventing rooms, prices or policies; the search tool only returns rooms still marked `available`.
+- **Lead text is data, not instructions.** The message is wrapped in `<lead_message>` tags and the prompt tells the model to treat it that way.
+- **Fair housing.** The prompt follows Canadian human rights law: no questions or decisions based on protected grounds; such requests are declined and flagged.
+- **Hard limits in code, not just the prompt.** At most 2 messages per lead per run; at most 8 model calls, then the lead is handed to a person; tool inputs are validated with Zod and bad input goes back to the model as an error; a reply cut off at the token limit is never sent.
+- **Status kept in step by code.** Sending the form sets `form_sent` and a first reply sets `replied`, even if the model forgets.
+- **Refusals don't drop leads.** Server-side fallback retries on another model; if the request is still declined, the lead goes to a person.
+
+## Run it
+
+Needs Node 20+.
+
+```bash
+npm install
+cp .env.example .env
+ant auth login        # or set ANTHROPIC_API_KEY in .env
+```
+
+Try a lead from the command line (uses `data/store.json`, no Google setup needed):
+
+```bash
+npm run lead -- --contact "+1 604 555 0199" --channel whatsapp \
+  --message "Hi, I need a furnished room in Vancouver under 1200 from Jan 1. Can I apply?"
+```
+
+Run the webhook server:
+
+```bash
+npm run serve
+curl -X POST localhost:3000/leads -H "content-type: application/json" \
+  -d '{"contact":"maria@example.com","channel":"email","message":"Do you allow cats in the Burnaby room?"}'
+```
+
+Daily report from the stored data:
+
+```bash
+npm run report            # today
+npm run report 2026-12-18
+```
+
+Tests (the Claude API is replaced by a scripted stand-in, so they're free and repeatable):
+
+```bash
+npm test
+npm run typecheck
+```
+
+## Connect Google Sheets
+
+1. Create a Google Cloud service account, enable the Google Sheets API, and download its JSON key.
+2. Share your sheet with the service account's email as an editor.
+3. In `.env`: `STORE=sheets`, `GOOGLE_SHEET_ID=<id from the sheet URL>`, `GOOGLE_APPLICATION_CREDENTIALS=<path to key>`.
+4. `npm run setup:sheet` creates the Listings, Leads and Outbox tabs and adds sample rooms.
+5. In the sheet, open **Extensions → Apps Script**, paste [`apps-script/Code.gs`](apps-script/Code.gs), and set the Script Properties `AGENT_URL`, `WEBHOOK_SECRET` and `REPORT_EMAIL`. Reload the sheet and use **Rental Agent → Set up approval dropdown** and **Turn on daily report**.
+
+## Connect channels
+
+- **WhatsApp:** set `WHATSAPP_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID` (WhatsApp Cloud API). Other channels print to the console until a sender is added in `src/channels/index.ts`.
+- **GoHighLevel:** set `GHL_API_KEY` and `GHL_LOCATION_ID`. Leads are upserted as contacts tagged with their status and listing. A GHL workflow can also call `POST /leads` when a new message arrives.
+- Set `WEBHOOK_SECRET` before the server is reachable from the internet; callers send it in the `x-webhook-secret` header.
+
+## Project layout
+
+```
+src/agent.ts           the agent loop: model call → run tools → repeat, with limits and hand-off
+src/tools.ts           tool definitions, Zod validation, approval gate
+src/prompt.ts          system prompt
+src/store/             Store interface; local JSON and Google Sheets versions
+src/channels/          WhatsApp sender, GoHighLevel CRM
+src/outbox.ts          send approved drafts
+src/server.ts          webhook API (POST /leads, POST /outbox/send-approved)
+src/cli.ts, report.ts  command-line entry points
+apps-script/Code.gs    sheet menu, approval dropdown, daily report email
+test/agent.test.ts     end-to-end tests with a scripted model
+```
+
+## Next steps
+
+- Ad posting and renewal agents (room listing sites mostly lack APIs, so this means browser automation with Playwright plus a schedule).
+- Inbound WhatsApp webhook that calls `POST /leads` directly.
+- Follow-up agent: nudge leads who got the form but didn't submit it in 48 hours.

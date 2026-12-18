@@ -1,0 +1,62 @@
+[
+  {
+    "id": "VAN-101",
+    "title": "Furnished room near Joyce-Collingwood SkyTrain",
+    "city": "Vancouver",
+    "area": "Collingwood",
+    "rent": 1150,
+    "available_from": "2027-01-01",
+    "furnished": true,
+    "utilities_included": true,
+    "description": "Private room in a 4-bedroom house, shared kitchen and 2 bathrooms. 5 min walk to SkyTrain. Wi-Fi included. No smoking. Minimum 6-month lease.",
+    "status": "available"
+  },
+  {
+    "id": "VAN-102",
+    "title": "Basement room with private bathroom, Burnaby",
+    "city": "Burnaby",
+    "area": "Metrotown",
+    "rent": 1350,
+    "available_from": "2027-02-01",
+    "furnished": false,
+    "utilities_included": true,
+    "description": "Large basement room with its own bathroom and separate entrance. 10 min walk to Metropolis at Metrotown. Shared laundry. 12-month lease.",
+    "status": "available"
+  },
+  {
+    "id": "TOR-201",
+    "title": "Room in shared condo, downtown Toronto",
+    "city": "Toronto",
+    "area": "Entertainment District",
+    "rent": 1400,
+    "available_from": "2027-01-15",
+    "furnished": true,
+    "utilities_included": false,
+    "description": "Room in a 2-bedroom condo with one professional roommate. Gym and concierge. Hydro split 50/50, about $60/month. 12-month lease.",
+    "status": "available"
+  },
+  {
+    "id": "TOR-202",
+    "title": "Room near Finch station, North York",
+    "city": "Toronto",
+    "area": "North York",
+    "rent": 950,
+    "available_from": "2026-12-01",
+    "furnished": true,
+    "utilities_included": true,
+    "description": "Room in a family home, shared bathroom with one other tenant. 8 min walk to Finch station.",
+    "status": "rented"
+  },
+  {
+    "id": "CAL-301",
+    "title": "Bright room in Beltline townhouse",
+    "city": "Calgary",
+    "area": "Beltline",
+    "rent": 900,
+    "available_from": "2027-01-01",
+    "furnished": true,
+    "utilities_included": true,
+    "description": "Top-floor room in a 3-bedroom townhouse. Street parking. Walk to 17th Ave. Month-to-month after 3 months.",
+    "status": "available"
+  }
+]

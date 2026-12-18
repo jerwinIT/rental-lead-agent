@@ -1,0 +1,34 @@
+{
+  "name": "rental-lead-agent",
+  "version": "1.0.0",
+  "description": "AI agent that answers rental leads, logs them to Google Sheets and sends tenant forms",
+  "scripts": {
+    "lead": "tsx src/cli.ts",
+    "serve": "tsx src/server.ts",
+    "report": "tsx src/report.ts",
+    "setup:sheet": "tsx scripts/setup-sheet.ts",
+    "test": "vitest run",
+    "typecheck": "tsc"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.22.0",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "googleapis": "^191.0.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
