@@ -57,7 +57,7 @@ Never commit these values or paste them into chat. They only go in Railway's Var
    ```
 
    Fill in the values and save. Don't set `PORT`; Railway sets it. Keep `STORE=sheets`: Railway's disk is wiped on every deploy, so `STORE=local` would lose leads.
-4. **Settings → Networking → Generate Domain.** You get a URL like `https://rental-lead-agent-production.up.railway.app`.
+4. **Settings → Networking → Generate Domain.** You get a URL like `https://<your-service>.up.railway.app`.
 5. Open `https://<your domain>/health`. You should see `{"ok":true,"mode":"draft","store":"sheets"}`.
 6. Check **Deployments → View logs**. There should be no line saying the WhatsApp webhook is off.
 
