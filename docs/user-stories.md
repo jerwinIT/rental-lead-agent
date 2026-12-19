@@ -71,6 +71,16 @@ As a team member, I want approved replies delivered on the channel the lead used
 - ⚠️ WhatsApp uses the WhatsApp Cloud API once its keys are set.
 - ⬜ Email and SMS senders aren't built; those messages print to the console.
 
+### US-23: WhatsApp messages reach the agent automatically ⚠️ Not tested live
+As a team member, I want WhatsApp messages to reach the agent automatically, so that no one has to forward them.
+- `GET /webhooks/whatsapp` answers Meta's verify-token handshake; a wrong token gets `403`.
+- `POST /webhooks/whatsapp` checks `X-Hub-Signature-256` against the app secret and rejects anything unsigned or wrongly signed with `401`.
+- It replies `200` right away and runs the agent in the background, so Meta doesn't time out and resend.
+- A message Meta delivers twice is handled once (message IDs are remembered while the server runs).
+- Text messages become leads with the sender's number and WhatsApp profile name. Receipts, images, voice notes and other types are ignored for now.
+- Leads from the webhook run one at a time, so two messages from the same person don't clash in the sheet.
+- ⬜ Not yet run against a live Meta app.
+
 ### US-13: Leads in our CRM ⚠️ Not tested live
 As a team member who works in GoHighLevel, I want each lead created or updated there, so that our CRM matches the sheet.
 - The contact is upserted by phone or email, tagged with its status and room.
@@ -109,7 +119,7 @@ As the owner, I want limits on how much the agent can do per lead, so that costs
 
 ### US-18: Test without spending money ✅
 As the developer, I want automated tests that don't call the real Claude API, so that I can change code safely for free.
-- 9 tests use a scripted stand-in for Claude, plus a local JSON store.
+- 19 tests use a scripted stand-in for Claude, a local JSON store and a local copy of the webhook server.
 
 ### US-19: Run without Google setup ✅
 As a developer trying the project, I want it to work out of the box, so that I can demo it before connecting accounts.
@@ -118,6 +128,7 @@ As a developer trying the project, I want it to work out of the box, so that I c
 ### US-20: A secure webhook ✅
 As the developer, I want only trusted systems to be able to send leads in, so that strangers can't trigger the agent.
 - `POST /leads` and `POST /outbox/send-approved` require `x-webhook-secret` once `WEBHOOK_SECRET` is set.
+- `POST /webhooks/whatsapp` only accepts requests signed by Meta with the app secret, and is off until `WHATSAPP_APP_SECRET` is set.
 - Invalid lead data is rejected with `400`.
 
 ### US-21: Bad AI output handled safely ✅
@@ -130,9 +141,8 @@ As the developer, I want invalid or cut-off AI responses caught, so that they ne
 | ID | Story | Why it matters |
 | --- | --- | --- |
 | US-22 | As a lead, I want the agent to see my earlier messages, so that it understands the whole conversation. | Fixes the memory gap in US-7 |
-| US-23 | As a team member, I want WhatsApp messages to reach the agent automatically, so that no one has to forward them. | Incoming WhatsApp webhook |
 | US-24 | As the owner, I want leads who got the form but didn't apply to get a reminder after 48 hours, so that fewer leads go cold. | A follow-up agent; the `applied` status (US-29) shows who hasn't applied |
 | US-25 | As the owner, I want room ads posted, renewed and monitored automatically, so that listings stay visible. | Needs browser automation, since most listing sites have no API |
-| US-26 | As the owner, I want the agent online all the time, so that the menu button works and leads are answered at night. | Deploy the server |
+| US-26 | As the owner, I want the agent online all the time, so that the menu button works and leads are answered at night. | Deploy the server. Railway setup is in docs/deploy-railway.md; not yet deployed |
 | US-27 | As a team member, I want failed sends retried automatically, so that a temporary error doesn't lose a reply. | Reliability |
 | US-28 | As the owner, I want it to handle many leads at once without data clashing, so that it scales. | Database and queue instead of Sheets |

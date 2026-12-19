@@ -6,7 +6,8 @@ Built with TypeScript, the Claude API (tool use), the Google Sheets API and Goog
 
 ```mermaid
 flowchart LR
-  A[Lead message<br/>WhatsApp, email, web form] -->|POST /leads| B[Agent loop<br/>Claude + tools]
+  A[Lead message<br/>email, web form, CRM] -->|POST /leads| B[Agent loop<br/>Claude + tools]
+  WA[WhatsApp message] -->|POST /webhooks/whatsapp<br/>signed by Meta| B
   B --> T1[search_listings]
   B --> T2[update_lead]
   B --> T3[send_message]
@@ -68,6 +69,8 @@ curl -X POST localhost:3000/leads -H "content-type: application/json" \
   -d '{"contact":"maria@example.com","channel":"email","message":"Do you allow cats in the Burnaby room?"}'
 ```
 
+To run it online all the time, deploy it to Railway: [docs/deploy-railway.md](docs/deploy-railway.md).
+
 Send the drafts a teammate set to `approved` (same as the sheet menu, without exposing the server):
 
 ```bash
@@ -94,7 +97,7 @@ To test it by hand, from single leads through to approval and the tenant form, f
 
 1. Create a Google Cloud service account, enable the Google Sheets API, and download its JSON key.
 2. Share your sheet with the service account's email as an editor.
-3. In `.env`: `STORE=sheets`, `GOOGLE_SHEET_ID=<id from the sheet URL>`, `GOOGLE_APPLICATION_CREDENTIALS=<path to key>`.
+3. In `.env`: `STORE=sheets`, `GOOGLE_SHEET_ID=<id from the sheet URL>`, `GOOGLE_APPLICATION_CREDENTIALS=<path to key>`. On a host without files (like Railway), put the key's contents in `GOOGLE_SERVICE_ACCOUNT_JSON` instead (raw JSON or base64).
 4. `npm run setup:sheet` creates the Listings, Leads and Outbox tabs and adds sample rooms.
 5. In the sheet, open **Extensions → Apps Script**, paste [`apps-script/Code.gs`](apps-script/Code.gs), and set the Script Properties `AGENT_URL`, `WEBHOOK_SECRET` and `REPORT_EMAIL`. Reload the sheet and use **Rental Agent → Set up approval dropdown** and **Turn on daily report**.
 
@@ -104,7 +107,8 @@ Set `TENANT_FORM_URL` to your Google Form's link. To fill in the lead's referenc
 
 ## Connect channels
 
-- **WhatsApp:** set `WHATSAPP_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID` (WhatsApp Cloud API). Other channels print to the console until a sender is added in `src/channels/index.ts`.
+- **WhatsApp out:** set `WHATSAPP_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID` (WhatsApp Cloud API). Other channels print to the console until a sender is added in `src/channels/index.ts`.
+- **WhatsApp in:** set `WHATSAPP_VERIFY_TOKEN` and `WHATSAPP_APP_SECRET`, then in the Meta app use `https://<your server>/webhooks/whatsapp` as the callback URL and subscribe to the `messages` field. The server checks Meta's `X-Hub-Signature-256` on every request, replies `200` at once, skips messages it has already seen, and runs the agent in the background for text messages. Step-by-step: [docs/deploy-railway.md](docs/deploy-railway.md).
 - **GoHighLevel:** set `GHL_API_KEY` and `GHL_LOCATION_ID`. Leads are upserted as contacts tagged with their status and listing. A GHL workflow can also call `POST /leads` when a new message arrives.
 - Set `WEBHOOK_SECRET` before the server is reachable from the internet; callers send it in the `x-webhook-secret` header.
 
@@ -117,11 +121,14 @@ src/prompt.ts          system prompt
 src/store/             Store interface; local JSON and Google Sheets versions
 src/channels/          WhatsApp sender, GoHighLevel CRM
 src/outbox.ts          send approved drafts
-src/server.ts          webhook API (POST /leads, POST /outbox/send-approved)
+src/app.ts             webhook API (POST /leads, POST /outbox/send-approved, /webhooks/whatsapp)
+src/whatsappWebhook.ts Meta handshake, signature check, message parsing, duplicate filter
+src/server.ts          starts the API with real dependencies
 src/cli.ts, report.ts  command-line entry points
 docs/user-stories.md  what it does for each user, built and planned
 apps-script/Code.gs    sheet menu, approval dropdown, daily report email
 test/agent.test.ts     end-to-end tests with a scripted model
+test/webhook.test.ts   WhatsApp webhook and service account key tests
 ```
 
 ## Next steps
@@ -130,5 +137,4 @@ The full list of what's built and what's planned, as user stories with acceptanc
 
 - Keep the lead's own earlier messages, so the agent sees the whole conversation.
 - Ad posting and renewal agents (room listing sites mostly lack APIs, so this means browser automation with Playwright plus a schedule).
-- Inbound WhatsApp webhook that calls `POST /leads` directly.
 - Follow-up agent: nudge leads who got the form but didn't submit it in 48 hours.

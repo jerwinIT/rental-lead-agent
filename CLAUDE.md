@@ -4,10 +4,10 @@ AI agent for a Canadian room-rental company: it answers rental leads, logs them 
 
 ## Commands
 
-- `npm test`: Vitest, 11 tests. Claude is replaced by a scripted fake client, so tests are free and repeatable.
+- `npm test`: Vitest, 19 tests. Claude is replaced by a scripted fake client, so tests are free and repeatable.
 - `npm run typecheck`: `tsc` (no emit).
 - `npm run lead -- --contact "<phone or email>" --channel whatsapp --message "<text>"`: run one lead through the live agent.
-- `npm run serve`: Express webhook server (`POST /leads`, `POST /outbox/send-approved`, `GET /health`).
+- `npm run serve` (or `npm start`, used by Railway): Express server (`POST /leads`, `POST /outbox/send-approved`, `GET`/`POST /webhooks/whatsapp`, `GET /health`).
 - `npm run send-approved`: send Outbox rows marked `approved`.
 - `npm run report [hours]`: report on a rolling window (default 24 hours).
 - `npm run setup:sheet`: create the Listings/Leads/Outbox tabs and seed sample rooms.
@@ -25,7 +25,8 @@ TypeScript (ESM, `"type": "module"`, NodeNext imports with `.js` extensions), No
 - `src/prompt.ts`: system prompt.
 - `src/store/`: `Store` interface in `types.ts`; `LocalStore` (JSON file, used by tests and demos) and `SheetsStore` (Google Sheets via service-account JWT). Both must stay interchangeable.
 - `src/channels/`: `WhatsAppSender` (WhatsApp Cloud API), `GoHighLevelCrm`, `ConsoleSender` fallback.
-- `src/outbox.ts`, `src/report.ts`, `src/server.ts`, `src/cli.ts`, `src/runtime.ts` (wires real deps from `.env`), `src/config.ts` (Zod-parsed env).
+- `src/app.ts`: `createApp(deps)` builds the Express routes; `src/server.ts` starts it. `src/whatsappWebhook.ts`: Meta handshake, `X-Hub-Signature-256` check, text-message parsing, duplicate filter. Webhook leads run one at a time in the background after the `200`.
+- `src/outbox.ts`, `src/report.ts`, `src/cli.ts`, `src/runtime.ts` (wires real deps from `.env`), `src/config.ts` (Zod-parsed env).
 
 ## Design rules to keep
 
@@ -37,15 +38,16 @@ TypeScript (ESM, `"type": "module"`, NodeNext imports with `.js` extensions), No
 - **Values the model shouldn't invent are added by code**, like the tenant form URL and the lead reference.
 - **Times are stored as UTC ISO strings.** Reports use a rolling window, not calendar days, because the sheet's time zone differs from UTC.
 - Claude API: model from `MODEL` (default `claude-opus-5-5`), `output_config.effort: "medium"`, beta `server-side-fallback-2026-07-01` with `fallbacks: "default"`. Pass assistant content back unchanged (thinking blocks included). Don't use forced `tool_choice` (it returns 400 on this model).
+- The WhatsApp webhook checks the signature against the raw body (kept by `express.json`'s `verify`), so don't add body parsing that runs before it.
 - Tests use the scripted client in `test/agent.test.ts`; it snapshots each request with `structuredClone` because the agent mutates the messages array. New behaviour gets a test there.
 
 ## Secrets
 
-`.env` and `service-account.json` are gitignored and must never be committed, printed or pasted. `.env.example` documents every variable.
+`.env` and `service-account.json` are gitignored (on Railway the key goes in `GOOGLE_SERVICE_ACCOUNT_JSON`) and must never be committed, printed or pasted. `.env.example` documents every variable.
 
 ## Known gaps
 
-See the backlog in docs/user-stories.md (US-22 to US-28). The main ones: the lead's own earlier messages aren't stored (only `last_message`); no incoming WhatsApp webhook; GoHighLevel and WhatsApp untested against live accounts; server not deployed; no retries; read-modify-write races if two leads arrive at once.
+See the backlog in docs/user-stories.md (US-22 to US-28). The main ones: the lead's own earlier messages aren't stored (only `last_message`); the WhatsApp webhook dedupes in memory only (lost on restart); GoHighLevel and WhatsApp untested against live accounts; server not deployed; no retries; read-modify-write races if two leads arrive at once.
 
 ## Writing style
 

@@ -8,7 +8,10 @@ import type { Listing } from "../src/store/types.js";
 const config = loadConfig();
 if (!config.GOOGLE_SHEET_ID) throw new Error("Set GOOGLE_SHEET_ID in .env first");
 
-const store = new SheetsStore(config.GOOGLE_SHEET_ID, config.GOOGLE_APPLICATION_CREDENTIALS);
+const store = new SheetsStore(config.GOOGLE_SHEET_ID, {
+  json: config.GOOGLE_SERVICE_ACCOUNT_JSON,
+  keyFile: config.GOOGLE_APPLICATION_CREDENTIALS,
+});
 const seed = JSON.parse(readFileSync("data/listings.json", "utf8")) as Listing[];
 const created = await store.ensureTabs(seed);
 console.log(created.length ? `Created tabs: ${created.join(", ")}` : "All tabs already existed; headers refreshed.");

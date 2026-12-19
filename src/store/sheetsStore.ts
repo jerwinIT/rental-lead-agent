@@ -13,6 +13,37 @@ import {
 
 export const TABS = { listings: "Listings", leads: "Leads", outbox: "Outbox" } as const;
 
+export interface ServiceAccountKey {
+  client_email: string;
+  private_key: string;
+}
+
+/** Where the service account key comes from. `json` (the key's contents) wins over `keyFile`. */
+export interface SheetsCredentials {
+  keyFile?: string;
+  json?: string;
+}
+
+/**
+ * Reads a service account key from its JSON text, or from that text base64-encoded
+ * (handy for hosts whose env var editors mangle quotes or newlines).
+ * Errors never include the key itself.
+ */
+export function parseServiceAccountKey(raw: string, source = "GOOGLE_SERVICE_ACCOUNT_JSON"): ServiceAccountKey {
+  const trimmed = raw.trim();
+  const text = trimmed.startsWith("{") ? trimmed : Buffer.from(trimmed, "base64").toString("utf8");
+  let key: Partial<ServiceAccountKey>;
+  try {
+    key = JSON.parse(text);
+  } catch {
+    throw new Error(`${source} is not valid JSON (paste the whole key file, or its base64)`);
+  }
+  if (typeof key.client_email !== "string" || typeof key.private_key !== "string") {
+    throw new Error(`${source} needs client_email and private_key; is it a service account key?`);
+  }
+  return { client_email: key.client_email, private_key: key.private_key };
+}
+
 /**
  * Google Sheets as the database: one tab each for Listings, Leads and Outbox,
  * with a header row. The team can read, edit and filter it like any sheet.
@@ -23,14 +54,18 @@ export class SheetsStore implements Store {
 
   constructor(
     private spreadsheetId: string,
-    keyFile?: string,
+    credentials: SheetsCredentials = {},
   ) {
-    // A service account key file signs in as that account (JWT client).
+    // A service account key (from an env var or a file) signs in as that account (JWT client).
     // Without one, fall back to Application Default Credentials.
     const scopes = ["https://www.googleapis.com/auth/spreadsheets"];
+    const key = credentials.json
+      ? parseServiceAccountKey(credentials.json)
+      : credentials.keyFile
+        ? parseServiceAccountKey(readFileSync(credentials.keyFile, "utf8"), credentials.keyFile)
+        : undefined;
     let auth: InstanceType<typeof google.auth.JWT> | InstanceType<typeof google.auth.GoogleAuth>;
-    if (keyFile) {
-      const key = JSON.parse(readFileSync(keyFile, "utf8")) as { client_email: string; private_key: string };
+    if (key) {
       auth = new google.auth.JWT({ email: key.client_email, key: key.private_key, scopes });
     } else {
       auth = new google.auth.GoogleAuth({ scopes });

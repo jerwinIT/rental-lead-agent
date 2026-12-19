@@ -3,7 +3,12 @@ import { z } from "zod";
 import type { Crm, Sender } from "./channels/index.js";
 import type { Config } from "./config.js";
 import { systemPrompt } from "./prompt.js";
-import { newId, type Lead, type OutboxItem, type Store } from "./store/types.js";
+import {
+  newId,
+  type Lead,
+  type OutboxItem,
+  type Store,
+} from "./store/types.js";
 import { runTool, toolSchemas, type ToolContext } from "./tools.js";
 
 export const IncomingLead = z.object({
@@ -11,7 +16,10 @@ export const IncomingLead = z.object({
   channel: z.enum(["whatsapp", "email", "sms", "web"]),
   message: z.string().min(1).max(4000),
   name: z.string().optional(),
-  listing_id: z.string().optional().describe("Set when the lead came from a specific ad"),
+  listing_id: z
+    .string()
+    .optional()
+    .describe("Set when the lead came from a specific ad"),
 });
 export type IncomingLead = z.infer<typeof IncomingLead>;
 
@@ -36,11 +44,16 @@ export interface AgentResult {
 /** A run that goes past this many model calls is handed to a person. */
 export const MAX_STEPS = 8;
 
-export async function handleLead(input: IncomingLead, deps: AgentDeps): Promise<AgentResult> {
+export async function handleLead(
+  input: IncomingLead,
+  deps: AgentDeps,
+): Promise<AgentResult> {
   const now = deps.now ?? (() => new Date());
   const log = deps.log ?? (() => {});
   const lead = await findOrCreateLead(input, deps.store, now);
-  const history = (await deps.store.listOutbox()).filter((o) => o.lead_id === lead.id);
+  const history = (await deps.store.listOutbox()).filter(
+    (o) => o.lead_id === lead.id,
+  );
 
   const ctx: ToolContext = { ...deps, lead, outbox: [], now };
   const tools = toolSchemas();
@@ -91,13 +104,20 @@ export async function handleLead(input: IncomingLead, deps: AgentDeps): Promise<
     const calls = response.content.filter(
       (b): b is Anthropic.Beta.BetaToolUseBlock => b.type === "tool_use",
     );
-    if (calls.length === 0) break; // end_turn: the agent is done
+    if (calls.length === 0) break;
 
     const results: Anthropic.Beta.BetaToolResultBlockParam[] = [];
     for (const call of calls) {
       const { content, isError } = await runTool(call.name, call.input, ctx);
-      log(`${isError ? "✗" : "✓"} ${call.name} ${JSON.stringify(call.input)}${isError ? ` -> ${content}` : ""}`);
-      results.push({ type: "tool_result", tool_use_id: call.id, content, is_error: isError });
+      log(
+        `${isError ? "✗" : "✓"} ${call.name} ${JSON.stringify(call.input)}${isError ? ` -> ${content}` : ""}`,
+      );
+      results.push({
+        type: "tool_result",
+        tool_use_id: call.id,
+        content,
+        is_error: isError,
+      });
     }
     // All results for one assistant turn go back in a single user message.
     messages.push({ role: "user", content: results });
@@ -110,7 +130,11 @@ export async function handleLead(input: IncomingLead, deps: AgentDeps): Promise<
   return { lead: ctx.lead, messages: ctx.outbox, summary, steps, stopReason };
 }
 
-async function findOrCreateLead(input: IncomingLead, store: Store, now: () => Date): Promise<Lead> {
+async function findOrCreateLead(
+  input: IncomingLead,
+  store: Store,
+  now: () => Date,
+): Promise<Lead> {
   const existing = await store.findLeadByContact(input.contact);
   const stamp = now().toISOString();
   const lead: Lead = existing
@@ -133,9 +157,19 @@ async function findOrCreateLead(input: IncomingLead, store: Store, now: () => Da
   return store.upsertLead(lead);
 }
 
-function buildUserTurn(input: IncomingLead, lead: Lead, history: OutboxItem[], today: Date): string {
+function buildUserTurn(
+  input: IncomingLead,
+  lead: Lead,
+  history: OutboxItem[],
+  today: Date,
+): string {
   const earlier = history.length
-    ? history.map((h) => `- ${h.created_at.slice(0, 10)} ${h.kind} (${h.status}): ${h.text}`).join("\n")
+    ? history
+        .map(
+          (h) =>
+            `- ${h.created_at.slice(0, 10)} ${h.kind} (${h.status}): ${h.text}`,
+        )
+        .join("\n")
     : "None. This is a new lead.";
   return [
     `Today is ${today.toISOString().slice(0, 10)}.`,
