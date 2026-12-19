@@ -88,6 +88,8 @@ npm test
 npm run typecheck
 ```
 
+To test it by hand, from single leads through to approval and the tenant form, follow [docs/manual-testing.md](docs/manual-testing.md).
+
 ## Connect Google Sheets
 
 1. Create a Google Cloud service account, enable the Google Sheets API, and download its JSON key.
