@@ -112,12 +112,16 @@ src/channels/          WhatsApp sender, GoHighLevel CRM
 src/outbox.ts          send approved drafts
 src/server.ts          webhook API (POST /leads, POST /outbox/send-approved)
 src/cli.ts, report.ts  command-line entry points
+docs/user-stories.md  what it does for each user, built and planned
 apps-script/Code.gs    sheet menu, approval dropdown, daily report email
 test/agent.test.ts     end-to-end tests with a scripted model
 ```
 
 ## Next steps
 
+The full list of what's built and what's planned, as user stories with acceptance criteria, is in [docs/user-stories.md](docs/user-stories.md). The main next steps:
+
+- Keep the lead's own earlier messages, so the agent sees the whole conversation.
 - Ad posting and renewal agents (room listing sites mostly lack APIs, so this means browser automation with Playwright plus a schedule).
 - Inbound WhatsApp webhook that calls `POST /leads` directly.
 - Follow-up agent: nudge leads who got the form but didn't submit it in 48 hours.
