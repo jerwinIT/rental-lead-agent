@@ -47,7 +47,7 @@ TypeScript (ESM, `"type": "module"`, NodeNext imports with `.js` extensions), No
 
 ## Known gaps
 
-See the backlog in docs/user-stories.md (US-22 to US-28). The main ones: the lead's own earlier messages aren't stored (only `last_message`); the WhatsApp webhook dedupes in memory only (lost on restart); GoHighLevel and WhatsApp untested against live accounts; server not deployed; no retries; read-modify-write races if two leads arrive at once.
+See the backlog in docs/user-stories.md (US-22 to US-28). The main ones: the lead's own earlier messages aren't stored (only `last_message`); the WhatsApp webhook dedupes in memory only (lost on restart); GoHighLevel untested against a live account; WhatsApp runs on Meta's test number with a 24-hour token (US-26); no retries; read-modify-write races if two leads arrive at once.
 
 ## Writing style
 

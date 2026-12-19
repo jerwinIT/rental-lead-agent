@@ -61,17 +61,16 @@ As a team member, I want flagged leads to stand out with a reason and summary, s
 - Flagged leads get status `needs_human`, and the Outbox shows the reason and what the lead was told.
 - Statuses are colour-coded in the sheet.
 
-### US-11: Send approved replies with one click ⚠️ Works locally only
+### US-11: Send approved replies with one click ✅
 As a team member, I want a menu button in the sheet that sends approved replies, so that I don't need a terminal.
-- ✅ **Rental Agent → Send approved messages** calls the agent server.
-- ⬜ It needs the server deployed online (US-26). Until then, `npm run send-approved` does the same thing.
+- ✅ **Rental Agent → Send approved messages** calls the agent server on Railway (US-26). `npm run send-approved` does the same thing locally.
 
-### US-12: Replies go out on the lead's channel ⚠️ WhatsApp not tested live
+### US-12: Replies go out on the lead's channel ⚠️ Email and SMS not built
 As a team member, I want approved replies delivered on the channel the lead used, so that the conversation stays in one place.
-- ⚠️ WhatsApp uses the WhatsApp Cloud API once its keys are set.
+- ✅ WhatsApp replies go out through the WhatsApp Cloud API. Tested live with Meta's test number on 2026-12-19.
 - ⬜ Email and SMS senders aren't built; those messages print to the console.
 
-### US-23: WhatsApp messages reach the agent automatically ⚠️ Not tested live
+### US-23: WhatsApp messages reach the agent automatically ✅
 As a team member, I want WhatsApp messages to reach the agent automatically, so that no one has to forward them.
 - `GET /webhooks/whatsapp` answers Meta's verify-token handshake; a wrong token gets `403`.
 - `POST /webhooks/whatsapp` checks `X-Hub-Signature-256` against the app secret and rejects anything unsigned or wrongly signed with `401`.
@@ -79,7 +78,7 @@ As a team member, I want WhatsApp messages to reach the agent automatically, so 
 - A message Meta delivers twice is handled once (message IDs are remembered while the server runs).
 - Text messages become leads with the sender's number and WhatsApp profile name. Receipts, images, voice notes and other types are ignored for now.
 - Leads from the webhook run one at a time, so two messages from the same person don't clash in the sheet.
-- ⬜ Not yet run against a live Meta app.
+- ✅ Tested live on 2026-12-19 with Meta's test number: a message from a phone became a lead with a draft reply, and the approved reply arrived on the phone.
 
 ### US-13: Leads in our CRM ⚠️ Not tested live
 As a team member who works in GoHighLevel, I want each lead created or updated there, so that our CRM matches the sheet.
@@ -143,6 +142,6 @@ As the developer, I want invalid or cut-off AI responses caught, so that they ne
 | US-22 | As a lead, I want the agent to see my earlier messages, so that it understands the whole conversation. | Fixes the memory gap in US-7 |
 | US-24 | As the owner, I want leads who got the form but didn't apply to get a reminder after 48 hours, so that fewer leads go cold. | A follow-up agent; the `applied` status (US-29) shows who hasn't applied |
 | US-25 | As the owner, I want room ads posted, renewed and monitored automatically, so that listings stay visible. | Needs browser automation, since most listing sites have no API |
-| US-26 | As the owner, I want the agent online all the time, so that the menu button works and leads are answered at night. | Deploy the server. Railway setup is in docs/deploy-railway.md; not yet deployed |
+| US-26 | As the owner, I want the agent online all the time, so that the menu button works and leads are answered at night. | Deployed on Railway on 2026-12-19 (docs/deploy-railway.md). Left: a permanent WhatsApp token and the real business number |
 | US-27 | As a team member, I want failed sends retried automatically, so that a temporary error doesn't lose a reply. | Reliability |
 | US-28 | As the owner, I want it to handle many leads at once without data clashing, so that it scales. | Database and queue instead of Sheets |
