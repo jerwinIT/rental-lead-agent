@@ -17,6 +17,7 @@ As someone looking for a room, I want a quick reply that tells me which rooms fi
 As a lead who found a room I like, I want the application form sent to me with a reference number, so that I can apply right away.
 - When I ask to apply or view a room that fits, I get the form link and my lead reference.
 - The link always comes from the company's settings, never written by the AI.
+- With `TENANT_FORM_REF_FIELD` set, the link fills in my reference on the form, so I don't have to type it.
 
 ### US-3: Be asked only what's needed ✅
 As a lead who didn't give my details, I want to be asked a couple of simple questions, so that I get relevant options without filling in a long form.
@@ -74,6 +75,15 @@ As a team member, I want approved replies delivered on the channel the lead used
 As a team member who works in GoHighLevel, I want each lead created or updated there, so that our CRM matches the sheet.
 - The contact is upserted by phone or email, tagged with its status and room.
 
+### US-29: Know when a lead applies ⚠️ Not tested live
+As a team member, I want to know when a lead sends in the tenant form, so that I can review the application right away.
+- Form responses land in the sheet's Applications tab.
+- When a form comes in, the lead is found by its reference, or by phone or email if the reference was changed, and marked `applied`. I get an email with the answers.
+- A lead marked `needs_human` keeps that status, so its open question stays on my list; the email says so.
+- If no lead matches, the email says to check it by hand.
+- The agent never moves a lead out of `applied` and doesn't send the form to them again.
+- ⬜ Not yet run with a real form submission in the live sheet.
+
 ## Owner / manager
 
 ### US-14: Daily summary email ✅
@@ -121,7 +131,7 @@ As the developer, I want invalid or cut-off AI responses caught, so that they ne
 | --- | --- | --- |
 | US-22 | As a lead, I want the agent to see my earlier messages, so that it understands the whole conversation. | Fixes the memory gap in US-7 |
 | US-23 | As a team member, I want WhatsApp messages to reach the agent automatically, so that no one has to forward them. | Incoming WhatsApp webhook |
-| US-24 | As the owner, I want leads who got the form but didn't apply to get a reminder after 48 hours, so that fewer leads go cold. | A follow-up agent |
+| US-24 | As the owner, I want leads who got the form but didn't apply to get a reminder after 48 hours, so that fewer leads go cold. | A follow-up agent; the `applied` status (US-29) shows who hasn't applied |
 | US-25 | As the owner, I want room ads posted, renewed and monitored automatically, so that listings stay visible. | Needs browser automation, since most listing sites have no API |
 | US-26 | As the owner, I want the agent online all the time, so that the menu button works and leads are answered at night. | Deploy the server |
 | US-27 | As a team member, I want failed sends retried automatically, so that a temporary error doesn't lose a reply. | Reliability |

@@ -89,6 +89,36 @@ describe("handleLead", () => {
     expect(result.summary).toContain("VAN-101");
   });
 
+  it("fills in the lead's reference in the form link when the field is set", async () => {
+    setup(
+      [
+        { content: [toolUse("send_tenant_form", { intro: "Here's the application form." })], stop_reason: "tool_use" },
+        { content: [text("Form drafted.")], stop_reason: "end_turn" },
+      ],
+      { TENANT_FORM_URL: "https://docs.google.com/forms/d/e/abc/viewform", TENANT_FORM_REF_FIELD: "entry.123" },
+    );
+    const result = await handleLead(lead, deps);
+    expect(result.messages[0].text).toContain(
+      `https://docs.google.com/forms/d/e/abc/viewform?usp=pp_url&entry.123=${result.lead.id}`,
+    );
+  });
+
+  it("keeps a lead who already applied as applied", async () => {
+    setup([
+      { content: [text("First message logged.")], stop_reason: "end_turn" },
+      { content: [toolUse("update_lead", { status: "replied", notes: "Asked about parking." })], stop_reason: "tool_use" },
+      { content: [toolUse("send_tenant_form", { intro: "Here's the form again." })], stop_reason: "tool_use" },
+      { content: [text("Answered.")], stop_reason: "end_turn" },
+    ]);
+    const first = await handleLead(lead, deps);
+    await store.upsertLead({ ...first.lead, status: "applied" }); // what the sheet does when the form comes back
+
+    const second = await handleLead({ ...lead, message: "Is there parking?" }, deps);
+    expect(second.lead.status).toBe("applied");
+    expect(second.lead.notes).toBe("Asked about parking."); // other fields still update
+    expect((await store.getLead(first.lead.id))?.status).toBe("applied");
+  });
+
   it("sends right away in auto mode", async () => {
     setup(
       [

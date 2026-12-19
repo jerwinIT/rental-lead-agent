@@ -72,9 +72,11 @@ const updateLead = tool({
     notes: z.string().optional().describe("One or two lines a teammate would want to know"),
   }),
   async run(input, ctx) {
+    // "applied" comes from the submitted form; the model can't move a lead out of it.
+    const changes = ctx.lead.status === "applied" ? { ...input, status: undefined } : input;
     const updated: Lead = {
       ...ctx.lead,
-      ...Object.fromEntries(Object.entries(input).filter(([, v]) => v !== undefined && v !== "")),
+      ...Object.fromEntries(Object.entries(changes).filter(([, v]) => v !== undefined && v !== "")),
       updated_at: ctx.now().toISOString(),
     };
     await ctx.store.upsertLead(updated);
@@ -118,7 +120,11 @@ async function queueOrSend(
 
   // Keep the lead's status in step with what was sent, so the sheet is right
   // even if the model forgets to update it.
-  const status = kind === "tenant_form" ? "form_sent" : kind === "reply" && ctx.lead.status === "new" ? "replied" : undefined;
+  // A lead who already applied stays "applied".
+  const status =
+    kind === "tenant_form" && ctx.lead.status !== "applied" ? "form_sent"
+    : kind === "reply" && ctx.lead.status === "new" ? "replied"
+    : undefined;
   if (status) {
     ctx.lead = { ...ctx.lead, status, updated_at: ctx.now().toISOString() };
     await ctx.store.upsertLead(ctx.lead);
@@ -138,6 +144,15 @@ const sendMessage = tool({
   },
 });
 
+/** The form link, with the lead's reference filled in when the form has a field for it. */
+export function tenantFormLink(config: Config, leadId: string): string {
+  if (!config.TENANT_FORM_REF_FIELD) return config.TENANT_FORM_URL;
+  const url = new URL(config.TENANT_FORM_URL);
+  url.searchParams.set("usp", "pp_url");
+  url.searchParams.set(config.TENANT_FORM_REF_FIELD, leadId);
+  return url.toString();
+}
+
 const sendTenantForm = tool({
   name: "send_tenant_form",
   description:
@@ -146,7 +161,7 @@ const sendTenantForm = tool({
   input: z.object({ intro: z.string().min(1).max(400) }),
   async run(input, ctx) {
     // The intro usually ends by pointing at the form, so the link follows it directly.
-    const text = `${input.intro}\n${ctx.config.TENANT_FORM_URL}\n\nYour reference: ${ctx.lead.id}`;
+    const text = `${input.intro}\n${tenantFormLink(ctx.config, ctx.lead.id)}\n\nYour reference: ${ctx.lead.id}`;
     const item = await queueOrSend(ctx, "tenant_form", text);
     return { status: item.status, error: item.error || undefined };
   },

@@ -4,11 +4,21 @@
  * (Project Settings > Script Properties):
  *   AGENT_URL       e.g. https://your-agent.example.com  (where `npm run serve` is reachable)
  *   WEBHOOK_SECRET  same value as WEBHOOK_SECRET in the agent's .env
- *   REPORT_EMAIL    who gets the daily report
+ *   REPORT_EMAIL    who gets the daily report and new-application emails
  */
 
 const LEADS = 'Leads';
 const OUTBOX = 'Outbox';
+// Where the tenant form's responses land (Responses > Link to Sheets, then rename the tab).
+const APPLICATIONS = 'Applications';
+// How each form question's title starts, so small wording changes don't break the match.
+const FORM_QUESTIONS = {
+  reference: 'Reference number',
+  name: 'Full name',
+  phone: 'Phone number',
+  email: 'Email',
+  room: 'Room',
+};
 
 function onOpen() {
   SpreadsheetApp.getUi()
@@ -18,6 +28,7 @@ function onOpen() {
     .addSeparator()
     .addItem('Set up approval dropdown', 'setUpOutbox')
     .addItem('Turn on daily report (8 AM)', 'installDailyTrigger')
+    .addItem('Turn on application tracking', 'installApplicationTrigger')
     .addToUi();
 }
 
@@ -129,4 +140,96 @@ function installDailyTrigger() {
     .forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('emailDailyReport').timeBased().everyDays(1).atHour(8).create();
   SpreadsheetApp.getActive().toast('Daily report is on (around 8 AM).', 'Rental Agent', 5);
+}
+
+/** Same rule as normalizeContact in the agent: +1 604 555 1234 and 6045551234 match. */
+function normalizeContact_(contact) {
+  const c = String(contact).trim().toLowerCase();
+  if (c.includes('@')) return c;
+  const digits = c.replace(/[^\d]/g, '');
+  return digits.length === 10 ? '1' + digits : digits;
+}
+
+/**
+ * Runs when a tenant form is submitted. Finds the lead by the reference number
+ * (pre-filled by the agent's link), or by phone or email if the reference was
+ * changed, marks it "applied", and emails the team.
+ */
+function onApplicationSubmitted(e) {
+  if (!e || !e.range || e.range.getSheet().getName() !== APPLICATIONS) return;
+  const appSheet = e.range.getSheet();
+  const appHeader = appSheet.getRange(1, 1, 1, appSheet.getLastColumn()).getValues()[0];
+  const answers = e.range.getValues()[0];
+  const answer = key => {
+    const i = appHeader.findIndex(h => String(h).startsWith(FORM_QUESTIONS[key]));
+    return i < 0 ? '' : String(answers[i]).trim();
+  };
+  const app = {
+    reference: answer('reference'),
+    name: answer('name'),
+    phone: answer('phone'),
+    email: answer('email'),
+    room: answer('room'),
+  };
+
+  // The agent may be writing to Leads at the same moment, so change single cells only.
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  let lead, matchedBy, keptStatus;
+  try {
+    const sheet = SpreadsheetApp.getActive().getSheetByName(LEADS);
+    const [header, ...rows] = sheet.getDataRange().getValues();
+    const col = name => header.indexOf(name);
+    const contacts = [app.phone, app.email].filter(Boolean).map(normalizeContact_);
+    let i = app.reference ? rows.findIndex(r => r[col('id')] === app.reference) : -1;
+    matchedBy = 'reference';
+    if (i < 0) {
+      i = rows.findIndex(r => r[col('contact')] !== '' && contacts.includes(normalizeContact_(r[col('contact')])));
+      matchedBy = 'phone or email';
+    }
+    if (i >= 0) {
+      const rowNumber = i + 2;
+      const set = (name, value) => sheet.getRange(rowNumber, col(name) + 1).setValue(value);
+      // A lead waiting for a person keeps that status, so it stays on the team's list.
+      keptStatus = rows[i][col('status')] === 'needs_human';
+      if (!keptStatus) set('status', 'applied');
+      set('updated_at', new Date().toISOString());
+      if (!rows[i][col('name')] && app.name) set('name', app.name);
+      if (!rows[i][col('listing_id')] && app.room) set('listing_id', app.room.toUpperCase());
+      lead = Object.fromEntries(header.map((h, j) => [h, rows[i][j]]));
+    }
+  } finally {
+    lock.releaseLock();
+  }
+
+  const details = appHeader
+    .map((h, i) => h + ': ' + (answers[i] instanceof Date ? answers[i].toDateString() : answers[i]))
+    .filter(line => !/: $/.test(line));
+  const subject = lead
+    ? 'New application: ' + (app.name || lead.contact) + ' (' + lead.id + ')'
+    : 'New application with no matching lead: ' + (app.name || app.email || app.phone);
+  const intro = lead
+    ? 'Lead ' + lead.id + (keptStatus
+        ? ' applied, but is still marked "needs_human" because an earlier question is open'
+        : ' is now marked "applied"') + ' (matched by ' + matchedBy + ').' +
+      (matchedBy !== 'reference' ? ' The reference on the form was "' + app.reference + '".' : '')
+    : 'No lead matched reference "' + app.reference + '" or the phone or email given. Please check it by hand.';
+  MailApp.sendEmail({
+    to: PropertiesService.getScriptProperties().getProperty('REPORT_EMAIL'),
+    subject: subject,
+    body: [intro, '', ...details, '', 'Sheet: ' + SpreadsheetApp.getActive().getUrl()].join('\n'),
+  });
+}
+
+/** Runs onApplicationSubmitted each time the tenant form is submitted. */
+function installApplicationTrigger() {
+  const ss = SpreadsheetApp.getActive();
+  if (!ss.getSheetByName(APPLICATIONS)) {
+    throw new Error('No "' + APPLICATIONS + '" tab. Link the form to this sheet and rename its responses tab first.');
+  }
+  ScriptApp.getProjectTriggers()
+    .filter(t => t.getHandlerFunction() === 'onApplicationSubmitted')
+    .forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('onApplicationSubmitted').forSpreadsheet(ss).onFormSubmit().create();
+  ss.toast('New applications will now mark their lead "applied".', 'Rental Agent', 5);
 }

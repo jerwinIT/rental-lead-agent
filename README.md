@@ -30,6 +30,7 @@ flowchart LR
 | Reply, or send the tenant form with the lead's reference number | `send_message` / `send_tenant_form` → Outbox tab |
 | Hand off rent negotiation, pets, complaints, anything unclear | `flag_for_human` → lead marked `needs_human` |
 | Approve drafts and send them | A person, from the sheet's **Rental Agent** menu |
+| Mark the lead `applied` and email the team when the tenant form comes back | Apps Script form-submit trigger |
 | Daily summary email | Apps Script time trigger |
 
 ## Safety decisions
@@ -94,6 +95,10 @@ npm run typecheck
 3. In `.env`: `STORE=sheets`, `GOOGLE_SHEET_ID=<id from the sheet URL>`, `GOOGLE_APPLICATION_CREDENTIALS=<path to key>`.
 4. `npm run setup:sheet` creates the Listings, Leads and Outbox tabs and adds sample rooms.
 5. In the sheet, open **Extensions → Apps Script**, paste [`apps-script/Code.gs`](apps-script/Code.gs), and set the Script Properties `AGENT_URL`, `WEBHOOK_SECRET` and `REPORT_EMAIL`. Reload the sheet and use **Rental Agent → Set up approval dropdown** and **Turn on daily report**.
+
+## Connect the tenant form
+
+Set `TENANT_FORM_URL` to your Google Form's link. To fill in the lead's reference for them, open the form's **⋮ → Get pre-filled link**, type anything in the reference field, copy the link, and put the `entry.<number>` part in `TENANT_FORM_REF_FIELD`. Link the form's responses to the sheet (**Responses → Link to Sheets**, choose the existing sheet) and rename the new tab to `Applications`. Then use **Rental Agent → Turn on application tracking**: each submitted form marks its lead `applied` (found by reference, or by phone or email) and emails `REPORT_EMAIL`.
 
 ## Connect channels
 

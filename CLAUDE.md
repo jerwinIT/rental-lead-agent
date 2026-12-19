@@ -4,7 +4,7 @@ AI agent for a Canadian room-rental company: it answers rental leads, logs them 
 
 ## Commands
 
-- `npm test`: Vitest, 9 tests. Claude is replaced by a scripted fake client, so tests are free and repeatable.
+- `npm test`: Vitest, 11 tests. Claude is replaced by a scripted fake client, so tests are free and repeatable.
 - `npm run typecheck`: `tsc` (no emit).
 - `npm run lead -- --contact "<phone or email>" --channel whatsapp --message "<text>"`: run one lead through the live agent.
 - `npm run serve`: Express webhook server (`POST /leads`, `POST /outbox/send-approved`, `GET /health`).

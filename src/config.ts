@@ -11,6 +11,8 @@ const Env = z.object({
   GOOGLE_SHEET_ID: z.string().optional(),
   GOOGLE_APPLICATION_CREDENTIALS: z.string().optional(),
   TENANT_FORM_URL: z.string().url().default("https://forms.gle/your-tenant-form"),
+  // Optional Google Forms field that gets the lead's reference, e.g. entry.1077597285.
+  TENANT_FORM_REF_FIELD: z.string().regex(/^entry\.\d+$/, "should look like entry.123456789").optional(),
   COMPANY_NAME: z.string().default("Maple Rooms"),
   WHATSAPP_TOKEN: z.string().optional(),
   WHATSAPP_PHONE_NUMBER_ID: z.string().optional(),

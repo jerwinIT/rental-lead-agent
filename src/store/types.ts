@@ -4,6 +4,7 @@ export type LeadStatus =
   | "new"
   | "replied"
   | "form_sent"
+  | "applied" // set by the sheet when the tenant form comes back, never by the model
   | "needs_human"
   | "not_a_fit";
 
