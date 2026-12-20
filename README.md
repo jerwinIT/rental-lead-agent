@@ -4,6 +4,8 @@ An AI agent that answers rental leads for a room-rental company. When someone me
 
 Built with TypeScript, the Claude API (tool use), the Google Sheets API and Google Apps Script.
 
+**[Watch the 3-minute demo](https://drive.google.com/file/d/1YyUA4JhvYUK57UdB-pQUgJFHxhHLfrG7/view):** a real WhatsApp message comes in, the agent drafts a reply with the tenant form, a person approves it, and the application is tracked in the sheet.
+
 ```mermaid
 flowchart LR
   A[Lead message<br/>email, web form, CRM] -->|POST /leads| B[Agent loop<br/>Claude + tools]
